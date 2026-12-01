@@ -128,6 +128,9 @@ export type MatcherConstructorOptions = {
   ignoreDiacritics?: boolean;
 };
 
+/** Transliterate mapped accents while preserving the original case and unmapped text. */
+export function removeDiacritics(input?: string | null): string;
+
 export class Matcher {
   /**
    * Construct a new {@link Matcher} object.
