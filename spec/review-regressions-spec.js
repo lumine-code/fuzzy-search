@@ -1,3 +1,5 @@
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 
 describe("Long Command-T inputs", () => {
@@ -6,12 +8,14 @@ describe("Long Command-T inputs", () => {
     const options = { smartCase: true, recordMatchIndexes: true };
     const matcher = new Matcher([0], values);
     matcher.match("A".repeat(19), options);
-    expect(matcher.match("A".repeat(20), options)).toEqual(
+    assert.deepEqual(
+      matcher.match("A".repeat(20), options),
       new Matcher([0], values).match("A".repeat(20), options),
     );
     const asynchronous = new Matcher([0], values);
     await asynchronous.matchIdsAsync("A".repeat(19), options);
-    expect(await asynchronous.matchIdsAsync("A".repeat(20), options)).toEqual(
+    assert.deepEqual(
+      await asynchronous.matchIdsAsync("A".repeat(20), options),
       new Matcher([0], values).matchIds("A".repeat(20), options),
     );
   });
@@ -20,10 +24,11 @@ describe("Long Command-T inputs", () => {
     const value = "A".repeat(20) + "b" + "a".repeat(500);
     const matcher = new Matcher([0], [value]);
     const options = { smartCase: true };
-    expect(matcher.matchIds("A".repeat(20), options)).toEqual([]);
+    assert.deepEqual(matcher.matchIds("A".repeat(20), options), []);
     const query = "A".repeat(20) + "b";
-    expect(matcher.matchIds(query, options)).toEqual([0]);
-    expect(await matcher.matchIdsAsync(query, options)).toEqual(
+    assert.deepEqual(matcher.matchIds(query, options), [0]);
+    assert.deepEqual(
+      await matcher.matchIdsAsync(query, options),
       new Matcher([0], [value]).matchIds(query, options),
     );
   });
@@ -54,15 +59,13 @@ describe("Long Command-T inputs", () => {
       }
       const matcher = new Matcher([0], [text + "x".repeat(5000)]);
       const result = matcher.match(query, { maxGap, recordMatchIndexes: true });
-      expect(result.length > 0)
-        .withContext(`${text}/${query}/${maxGap}`)
-        .toBe(eligible(0, 0));
+      assert.equal(result.length > 0, eligible(0, 0), `${text}/${query}/${maxGap}`);
       if (result.length) {
         const positions = result[0].matchIndexes;
-        expect(positions.length).toBe(query.length);
+        assert.equal(positions.length, query.length);
         positions.forEach((position, i) => {
-          expect(equal(query[i], text[position])).toBe(true);
-          if (i) expect(position - positions[i - 1]).toBeLessThanOrEqual(maxGap + 1);
+          assert.equal(equal(query[i], text[position]), true);
+          if (i) assert.ok(position - positions[i - 1] <= maxGap + 1);
         });
       }
     }
@@ -73,22 +76,28 @@ describe("Long Command-T inputs", () => {
     const good = "ab" + "x".repeat(10000) + "b";
     const matcher = new Matcher([0, 1], [bad, good]);
     const result = matcher.match("ab", { maxGap: 1, recordMatchIndexes: true });
-    expect(result.map((item) => item.id)).toEqual([1]);
-    expect(result[0].matchIndexes).toEqual([0, 1]);
+    assert.deepEqual(
+      result.map((item) => item.id),
+      [1],
+    );
+    assert.deepEqual(result[0].matchIndexes, [0, 1]);
   });
 
   it("retains smart-case penalties on long inputs", () => {
     const matcher = new Matcher([0, 1], ["a".repeat(500), "A".repeat(500)]);
     const result = matcher.match("A".repeat(20), { smartCase: true });
-    expect(result.map((item) => item.id)).toEqual([1]);
+    assert.deepEqual(
+      result.map((item) => item.id),
+      [1],
+    );
   });
 
   it("returns highlights for a long exact query without argument-stack overflow", () => {
     const text = "a".repeat(150000);
     const result = new Matcher([0], [text]).match(text, { recordMatchIndexes: true });
-    expect(result[0].score).toBe(1);
-    expect(result[0].matchIndexes.length).toBe(text.length);
-    expect(result[0].matchIndexes.at(-1)).toBe(text.length - 1);
+    assert.equal(result[0].score, 1);
+    assert.equal(result[0].matchIndexes.length, text.length);
+    assert.equal(result[0].matchIndexes.at(-1), text.length - 1);
   });
 });
 
@@ -100,18 +109,19 @@ describe("Long Fuzzaldrin highlights", () => {
       const matcher = new Matcher([0], [value]);
       const options = { algorithm: "fuzzaldrin", recordMatchIndexes: true };
       const result = matcher.match(query, options);
-      expect(result.length).toBe(1);
+      assert.equal(result.length, 1);
       const expected = Array.from({ length: 100 }, (_, i) => i);
-      expect(result[0].matchIndexes).toEqual(expected);
-      expect(matcher.getMatchIndexes(0, query, options)).toEqual(expected);
-      expect(matcher.matchCandidate(value, query, options).matchIndexes).toEqual(expected);
+      assert.deepEqual(result[0].matchIndexes, expected);
+      assert.deepEqual(matcher.getMatchIndexes(0, query, options), expected);
+      assert.deepEqual(matcher.matchCandidate(value, query, options).matchIndexes, expected);
     });
   }
 
   it("still highlights optional characters for a punctuation-only query", () => {
     const query = "-".repeat(100);
     const matcher = new Matcher([0], ["-".repeat(43000)]);
-    expect(matcher.getMatchIndexes(0, query, { algorithm: "fuzzaldrin" })).toEqual(
+    assert.deepEqual(
+      matcher.getMatchIndexes(0, query, { algorithm: "fuzzaldrin" }),
       Array.from({ length: 100 }, (_, i) => i),
     );
   });
@@ -155,13 +165,15 @@ describe("Seeded matcher state transitions", () => {
           matcher.match(query.slice(0, -1), options);
           matcher.getMatchIndexes(ids[0], word(3), options);
           matcher.matchCandidate(word(8), word(2), options);
-          expect(matcher.match(query, options))
-            .withContext(`${algorithm}/${ignoreDiacritics}/${iteration}`)
-            .toEqual(fresh().match(query, options));
+          assert.deepEqual(
+            matcher.match(query, options),
+            fresh().match(query, options),
+            `${algorithm}/${ignoreDiacritics}/${iteration}`,
+          );
           const queries = [query, word(2), query + "a"];
           const results = await Promise.all(queries.map((q) => matcher.matchIdsAsync(q, options)));
           results.forEach((result, i) =>
-            expect(result).toEqual(fresh().matchIds(queries[i], options)),
+            assert.deepEqual(result, fresh().matchIds(queries[i], options)),
           );
         }
       }

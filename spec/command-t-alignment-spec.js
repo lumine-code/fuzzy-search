@@ -1,3 +1,5 @@
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 
 // Independent enumeration of the scoring contract. This deliberately scans
@@ -51,8 +53,11 @@ describe("Dense Command-T alignment", () => {
     const query = "a".repeat(10) + "b";
     const matcher = new Matcher([0], [value]);
     const [result] = matcher.match(query, { recordMatchIndexes: true });
-    expect(result.score).toBe(0.007260726299136877);
-    expect(result.matchIndexes).toEqual(Array.from({ length: 11 }, (_, i) => i + 898));
+    assert.equal(result.score, 0.007260726299136877);
+    assert.deepEqual(
+      result.matchIndexes,
+      Array.from({ length: 11 }, (_, i) => i + 898),
+    );
   });
 
   it("agrees with exhaustive suffix search for scores, gap bounds and tie alignments", () => {
@@ -78,11 +83,8 @@ describe("Dense Command-T alignment", () => {
       };
       const expected = reference(value, query, options);
       const actual = new Matcher([0], [value]).match(query, options)[0];
-      expect(actual?.score ?? 0)
-        .withContext(JSON.stringify({ sample, query, options }))
-        .toBe(expected.score);
-      if (actual)
-        expect(actual.matchIndexes).withContext(`sample ${sample}`).toEqual(expected.positions);
+      assert.equal(actual?.score ?? 0, expected.score, JSON.stringify({ sample, query, options }));
+      if (actual) assert.deepEqual(actual.matchIndexes, expected.positions, `sample ${sample}`);
     }
   });
 });

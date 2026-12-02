@@ -1,3 +1,5 @@
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 
 const create = (values, ignoreDiacritics = false) =>
@@ -12,12 +14,13 @@ describe("Fuzzy ranking quality", () => {
     for (const letter of ["a", "A"]) {
       const matcher = create([letter.repeat(10000)]);
       matcher.match(letter.repeat(1000), { algorithm: "fuzzaldrin" });
-      expect(matcher.job.raw[0]).toBe(4996865024);
+      assert.equal(matcher.job.raw[0], 4996865024);
     }
     const query = "Abc".repeat(16);
     const matcher = create([query.toLowerCase() + " " + query]);
     const onlyLater = create(["x".repeat(query.length) + " " + query]);
-    expect(matcher.match(query, { algorithm: "fuzzaldrin" })[0].score).toBe(
+    assert.equal(
+      matcher.match(query, { algorithm: "fuzzaldrin" })[0].score,
       onlyLater.match(query, { algorithm: "fuzzaldrin" })[0].score,
     );
   });
@@ -25,9 +28,12 @@ describe("Fuzzy ranking quality", () => {
     it(`finds a better third literal occurrence with accent folding ${ignoreDiacritics}`, () => {
       const matcher = create(["afoo afoo foo", "axxx axxx foo"], ignoreDiacritics);
       const results = matcher.match("foo", { algorithm: "fuzzaldrin", recordMatchIndexes: true });
-      expect(results.map((row) => row.id)).toEqual([0, 1]);
-      expect(results[0].score).toBe(results[1].score);
-      expect(results[0].matchIndexes).toEqual([10, 11, 12]);
+      assert.deepEqual(
+        results.map((row) => row.id),
+        [0, 1],
+      );
+      assert.equal(results[0].score, results[1].score);
+      assert.deepEqual(results[0].matchIndexes, [10, 11, 12]);
     });
   }
 
@@ -39,8 +45,8 @@ describe("Fuzzy ranking quality", () => {
     ]) {
       const matcher = create([value, reference]);
       const result = matcher.match(query, { algorithm: "fuzzaldrin" });
-      expect(result[0].id).withContext(value).toBe(0);
-      expect(result[0].score).withContext(value).toBeGreaterThanOrEqual(result[1].score);
+      assert.equal(result[0].id, 0, value);
+      assert.ok(result[0].score >= result[1].score, value);
     }
   });
 
@@ -59,23 +65,28 @@ describe("Fuzzy ranking quality", () => {
         const matcher = create(values, true);
         const options = { algorithm, recordMatchIndexes: true };
         const results = matcher.match(query, options);
-        expect(results.map((row) => row.id))
-          .withContext(values.join(","))
-          .toEqual([1, 0]);
-        expect(results[0].score).toBeGreaterThan(results[1].score);
-        expect(await matcher.matchIdsAsync(query, options)).toEqual([1, 0]);
-        expect(matcher.matchCandidate(values[1], query, options).score).toBe(results[0].score);
-        expect(matcher.getMatchIndexes(1, query, options)).toEqual(results[0].matchIndexes);
+        assert.deepEqual(
+          results.map((row) => row.id),
+          [1, 0],
+          values.join(","),
+        );
+        assert.ok(results[0].score > results[1].score);
+        assert.deepEqual(await matcher.matchIdsAsync(query, options), [1, 0]);
+        assert.equal(matcher.matchCandidate(values[1], query, options).score, results[0].score);
+        assert.deepEqual(matcher.getMatchIndexes(1, query, options), results[0].matchIndexes);
       }
     });
   }
 
   it("preserves case-sensitive and smart-case comparisons during accent folding", () => {
     const matcher = create(["Zolc", "Żółć", "żółć"], true);
-    expect(matcher.matchIds("Z", { caseSensitive: true })).toEqual([0, 1]);
-    expect(matcher.matchIds("z", { caseSensitive: true })).toEqual([2]);
+    assert.deepEqual(matcher.matchIds("Z", { caseSensitive: true }), [0, 1]);
+    assert.deepEqual(matcher.matchIds("z", { caseSensitive: true }), [2]);
     const result = matcher.match("Ż", { smartCase: true });
-    expect(result.map((row) => row.id)).toEqual([0, 1, 2]);
-    expect(result[1].score).toBeGreaterThan(result[2].score * 100);
+    assert.deepEqual(
+      result.map((row) => row.id),
+      [0, 1, 2],
+    );
+    assert.ok(result[1].score > result[2].score * 100);
   });
 });

@@ -1,3 +1,5 @@
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 
 describe("Prepared Fuzzaldrin option ownership", () => {
@@ -16,8 +18,9 @@ describe("Prepared Fuzzaldrin option ownership", () => {
         callerOptions.useExtensionBonus = !useExtensionBonus;
         const fresh = new Matcher(ids, values);
         const expected = fresh.match(query, original);
-        expect(matcher.match(query, { ...original })).toEqual(expected);
-        expect(await matcher.matchIdsAsync(query, { ...original })).toEqual(
+        assert.deepEqual(matcher.match(query, { ...original }), expected);
+        assert.deepEqual(
+          await matcher.matchIdsAsync(query, { ...original }),
           expected.map((item) => item.id),
         );
 
@@ -26,7 +29,7 @@ describe("Prepared Fuzzaldrin option ownership", () => {
         const before = single.matchCandidate(values[0], "ma", singleOptions);
         singleOptions.usePathScoring = !usePathScoring;
         singleOptions.useExtensionBonus = !useExtensionBonus;
-        expect(single.matchCandidate(values[0], "ma", { ...original })).toEqual(before);
+        assert.deepEqual(single.matchCandidate(values[0], "ma", { ...original }), before);
       });
     }
   }
@@ -55,7 +58,7 @@ describe("Asynchronous request option ownership", () => {
         scoreModifier: (score, id) => (id === 0 ? 0 : score),
       };
       const expected = create().matchIds("ma", options);
-      expect(expected.length).toBeGreaterThan(0);
+      assert.ok(expected.length > 0);
       const first = matcher.matchIdsAsync("ma", options);
       Object.assign(options, {
         algorithm: algorithm === "command-t" ? "fuzzaldrin" : "command-t",
@@ -69,9 +72,9 @@ describe("Asynchronous request option ownership", () => {
         scoreModifier: () => 0,
       });
       const second = matcher.matchIdsAsync("ma", options);
-      expect(await first).toEqual(expected);
-      expect(await second).toEqual([]);
-      expect(matcher.matchIds("ma", options)).toEqual([]);
+      assert.deepEqual(await first, expected);
+      assert.deepEqual(await second, []);
+      assert.deepEqual(matcher.matchIds("ma", options), []);
     });
   }
 
@@ -82,7 +85,7 @@ describe("Asynchronous request option ownership", () => {
     const pending = create().matchIdsAsync("ma", options);
     defaults.maxResults = 0;
     defaults.algorithm = "command-t";
-    expect(await pending).toEqual(expected);
+    assert.deepEqual(await pending, expected);
   });
 
   it("captures scoring flags for a worker score scan before yielding", async () => {
@@ -93,14 +96,16 @@ describe("Asynchronous request option ownership", () => {
     options.usePathScoring = false;
     options.useExtensionBonus = false;
     const actual = await pending;
-    expect(actual.signature).toBe(expected.signature);
-    expect(Array.from(actual.raw)).toEqual(Array.from(expected.raw));
+    assert.equal(actual.signature, expected.signature);
+    assert.deepEqual(Array.from(actual.raw), Array.from(expected.raw));
   });
 
   it("continues rejecting invalid options instead of treating them as defaults", async () => {
     for (const options of [null, false, 1, "fuzzaldrin"]) {
-      await expectAsync(create().matchIdsAsync("ma", options)).toBeRejectedWithError(
-        "Second argument should be an options object",
+      await assert.rejects(
+        create().matchIdsAsync("ma", options),
+        (error) =>
+          error instanceof Error && error.message === "Second argument should be an options object",
       );
     }
   });

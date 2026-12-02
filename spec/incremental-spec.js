@@ -1,3 +1,5 @@
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 const { prepare } = require("../lib/text");
 const fuzzaldrin = require("../lib/fuzzaldrin");
@@ -22,11 +24,11 @@ describe("Command-T refinement after case edits", () => {
     const values = ["a".repeat(22) + "b"];
     const options = { algorithm: "command-t", smartCase: true, recordMatchIndexes: true };
     const m = matcher(values);
-    expect(m.match("A".repeat(22), options)).toEqual([]);
+    assert.deepEqual(m.match("A".repeat(22), options), []);
     const expected = fresh(values, values[0], options);
-    expect(expected.length).toBe(1);
-    expect(expected[0].score).toBe(1);
-    expect(m.match(values[0], options)).toEqual(expected);
+    assert.equal(expected.length, 1);
+    assert.equal(expected[0].score, 1);
+    assert.deepEqual(m.match(values[0], options), expected);
   });
 
   it("checks original case even when diacritic preparation folds query characters", () => {
@@ -34,12 +36,12 @@ describe("Command-T refinement after case edits", () => {
     const constructor = { ignoreDiacritics: true };
     const options = { algorithm: "command-t", smartCase: true, recordMatchIndexes: true };
     const m = matcher(values, constructor);
-    expect(m.match("K".repeat(22), options)).toEqual([]);
+    assert.deepEqual(m.match("K".repeat(22), options), []);
     const query = "k".repeat(22) + "b";
     const expected = fresh(values, query, options, constructor);
-    expect(expected.length).toBe(1);
-    expect(expected[0].score).toBe(1);
-    expect(m.match(query, options)).toEqual(expected);
+    assert.equal(expected.length, 1);
+    assert.equal(expected[0].score, 1);
+    assert.deepEqual(m.match(query, options), expected);
   });
 });
 
@@ -47,14 +49,16 @@ describe("Incremental Fuzzaldrin eligibility", () => {
   it("bounds retained state when score modifiers throw", () => {
     const m = matcher(Array.from({ length: 100000 }, (_, i) => `a${i}`));
     for (const query of ["a", "a-", "a_", "a:", "a/", "a\\", "a--", "a__", "a//"]) {
-      expect(() =>
-        m.match(query, {
-          algorithm: "fuzzaldrin",
-          scoreModifier() {
-            throw new Error("modifier");
-          },
-        }),
-      ).toThrowError("modifier");
+      assert.throws(
+        () =>
+          m.match(query, {
+            algorithm: "fuzzaldrin",
+            scoreModifier() {
+              throw new Error("modifier");
+            },
+          }),
+        (error) => error instanceof Error && error.message === "modifier",
+      );
       const bytes = [...m.jobs.values()].reduce(
         (sum, job) =>
           sum +
@@ -64,9 +68,9 @@ describe("Incremental Fuzzaldrin eligibility", () => {
           (job.order?.byteLength || 0),
         0,
       );
-      expect(bytes).toBeLessThanOrEqual(8 * 1024 * 1024);
+      assert.ok(bytes <= 8 * 1024 * 1024);
     }
-    expect(m.matchIds("a", { algorithm: "fuzzaldrin", maxResults: 1 })).toEqual([0]);
+    assert.deepEqual(m.matchIds("a", { algorithm: "fuzzaldrin", maxResults: 1 }), [0]);
   });
   it("extends the earliest feasible subsequence, never the preferred alignment", () => {
     const text = prepare("xaxb/ab");
@@ -74,11 +78,11 @@ describe("Incremental Fuzzaldrin eligibility", () => {
     const after = fuzzaldrin(prepareQuery("aba"), {});
     // Preferred basename alignment ends at the end of the string, but an
     // earlier, lower-scoring prefix can still consume the appended a.
-    expect(before.endIndex(text)).toBe(4);
-    expect(after.endIndex(text, 2, 4)).toBe(6);
+    assert.equal(before.endIndex(text), 4);
+    assert.equal(after.endIndex(text, 2, 4), 6);
     const m = matcher(["xaxb/ab"]);
     m.match("ab", { algorithm: "fuzzaldrin" });
-    expect(m.matchIds("aba", { algorithm: "fuzzaldrin" })).toEqual([0]);
+    assert.deepEqual(m.matchIds("aba", { algorithm: "fuzzaldrin" }), [0]);
   });
   it("does not use eligibility bounds to clip Fuzzaldrin's scoring matrix", () => {
     // Fuzzaldrin permits partial alignments in scoring after its independent
@@ -88,7 +92,7 @@ describe("Incremental Fuzzaldrin eligibility", () => {
     const m = matcher(values),
       options = { algorithm: "fuzzaldrin", recordMatchIndexes: true };
     m.match("b", options);
-    expect(m.match("bc", options)).toEqual(fresh(values, "bc", options));
+    assert.deepEqual(m.match("bc", options), fresh(values, "bc", options));
   });
 
   it("keeps ASCII kernels identical to the generic scalar recurrence around precision limits", () => {
@@ -108,10 +112,8 @@ describe("Incremental Fuzzaldrin eligibility", () => {
       for (const usePathScoring of [false, true]) {
         const fast = fuzzaldrin(prepareQuery(query), { usePathScoring });
         const reference = fuzzaldrin(prepareQuery(query), { usePathScoring });
-        expect(fast.score(ascii))
-          .withContext(`${length}/${usePathScoring}`)
-          .toBe(reference.score(generic));
-        expect(fast.indexes(ascii)).toEqual(reference.indexes(generic));
+        assert.equal(fast.score(ascii), reference.score(generic), `${length}/${usePathScoring}`);
+        assert.deepEqual(fast.indexes(ascii), reference.indexes(generic));
       }
     }
   });
@@ -146,7 +148,7 @@ describe("Incremental Fuzzaldrin eligibility", () => {
           const text = prepare(value);
           const prior = old.endIndex(text);
           const incremental = prior < 0 ? -1 : next.endIndex(text, old.core.length, prior);
-          expect(incremental).withContext(`${value}/${query}+${suffix}`).toBe(end(value, required));
+          assert.equal(incremental, end(value, required), `${value}/${query}+${suffix}`);
         }
       }
     }
@@ -177,15 +179,17 @@ describe("Incremental Fuzzaldrin eligibility", () => {
         "żó",
       ]) {
         const options = { algorithm: "fuzzaldrin", recordMatchIndexes: true, maxResults: 3 };
-        expect(m.match(query, options))
-          .withContext(query)
-          .toEqual(fresh(values, query, options, constructor));
+        assert.deepEqual(
+          m.match(query, options),
+          fresh(values, query, options, constructor),
+          query,
+        );
       }
       m.match("abc", { algorithm: "fuzzaldrin" });
       m.addCandidates([values.length], ["abcd"]);
-      expect(m.matchIds("abcd", { algorithm: "fuzzaldrin" })).toEqual([values.length]);
+      assert.deepEqual(m.matchIds("abcd", { algorithm: "fuzzaldrin" }), [values.length]);
       m.removeCandidates([values.length]);
-      expect(m.matchIds("abcd", { algorithm: "fuzzaldrin" })).toEqual([]);
+      assert.deepEqual(m.matchIds("abcd", { algorithm: "fuzzaldrin" }), []);
       values = [...values];
     }
   });

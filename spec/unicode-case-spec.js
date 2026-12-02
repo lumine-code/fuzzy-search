@@ -1,5 +1,7 @@
 "use strict";
 
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 
 function createMatcher(candidates, options) {
@@ -31,13 +33,15 @@ describe("Unicode case matching", () => {
           const matcher = createMatcher([upper, lower]);
           for (const query of [upper, lower]) {
             const results = matcher.match(query, options);
-            expect(values(results)).withContext(query).toEqual([upper, lower].sort());
+            assert.deepEqual(values(results), [upper, lower].sort(), query);
             for (const result of results) {
-              expect(result.matchIndexes)
-                .withContext(`${result.value} / ${query}`)
-                .toEqual(Array.from({ length: result.value.length }, (_, index) => index));
-              expect(result.score).toBeGreaterThan(0);
-              expect(result.score).toBeLessThanOrEqual(1);
+              assert.deepEqual(
+                result.matchIndexes,
+                Array.from({ length: result.value.length }, (_, index) => index),
+                `${result.value} / ${query}`,
+              );
+              assert.ok(result.score > 0);
+              assert.ok(result.score <= 1);
             }
           }
         });
@@ -48,10 +52,8 @@ describe("Unicode case matching", () => {
         const matcher = createMatcher(candidates);
         for (const query of candidates) {
           const results = matcher.match(query, options);
-          expect(values(results))
-            .withContext(query)
-            .toEqual([...candidates].sort());
-          for (const result of results) expect(result.matchIndexes).toEqual([0]);
+          assert.deepEqual(values(results), [...candidates].sort(), query);
+          for (const result of results) assert.deepEqual(result.matchIndexes, [0]);
         }
       });
 
@@ -67,18 +69,18 @@ describe("Unicode case matching", () => {
         it(`maps ${query} back to UTF-16 indexes in ${value}`, () => {
           const matcher = createMatcher([value]);
           const results = matcher.match(query, options);
-          expect(results.length).toBe(1);
+          assert.equal(results.length, 1);
           if (results.length === 0) return;
-          expect(results[0].value).toBe(value);
-          expect(results[0].matchIndexes).toEqual(indexes);
-          expect(results[0].score).toBe(matcher.match(query, { algorithm })[0].score);
+          assert.equal(results[0].value, value);
+          assert.deepEqual(results[0].matchIndexes, indexes);
+          assert.equal(results[0].score, matcher.match(query, { algorithm })[0].score);
         });
       }
 
       it("keeps accented and accentless letters distinct by default", () => {
         const matcher = createMatcher(["ŻÓŁĆ", "żółć", "ZOLC", "zolc"]);
-        expect(values(matcher.match("żółć", options))).toEqual(["ŻÓŁĆ", "żółć"].sort());
-        expect(values(matcher.match("zolc", options))).toEqual(["ZOLC", "zolc"].sort());
+        assert.deepEqual(values(matcher.match("żółć", options)), ["ŻÓŁĆ", "żółć"].sort());
+        assert.deepEqual(values(matcher.match("zolc", options)), ["ZOLC", "zolc"].sort());
       });
 
       it("does not apply full or Turkic case folding by default", () => {
@@ -90,9 +92,7 @@ describe("Unicode case matching", () => {
           ["İ", "i\u0307"],
           ["i\u0307", "İ"],
         ]) {
-          expect(createMatcher([value]).match(query, options))
-            .withContext(`${value} / ${query}`)
-            .toEqual([]);
+          assert.deepEqual(createMatcher([value]).match(query, options), [], `${value} / ${query}`);
         }
       });
 
@@ -102,61 +102,61 @@ describe("Unicode case matching", () => {
           [["σabc", "Σabc", "σσabc"], "σσ", "σσabc"],
         ]) {
           const results = createMatcher(candidates).match(query, options);
-          expect(values(results)).withContext(query).toEqual([expected]);
-          if (results.length === 1) expect(results[0].matchIndexes).toEqual([0, 1]);
+          assert.deepEqual(values(results), [expected], query);
+          if (results.length === 1) assert.deepEqual(results[0].matchIndexes, [0, 1]);
         }
       });
 
       it("does not combine unrelated UTF-8 bytes into a Unicode character match", () => {
-        expect(createMatcher(["Ã©"]).match("é", options)).toEqual([]);
+        assert.deepEqual(createMatcher(["Ã©"]).match("é", options), []);
       });
 
       it("retains explicit diacritic folding and its original highlight mapping", () => {
         const matcher = createMatcher(["ŻÓŁĆ", "Straße"], { ignoreDiacritics: true });
         const polish = matcher.match("zolc", options);
-        expect(values(polish)).toEqual(["ŻÓŁĆ"]);
-        if (polish.length > 0) expect(polish[0].matchIndexes).toEqual([0, 1, 2, 3]);
+        assert.deepEqual(values(polish), ["ŻÓŁĆ"]);
+        if (polish.length > 0) assert.deepEqual(polish[0].matchIndexes, [0, 1, 2, 3]);
         const german = matcher.match("strasse", options);
-        expect(values(german)).toEqual(["Straße"]);
-        if (german.length > 0) expect(german[0].matchIndexes).toEqual([0, 1, 2, 3, 4, 4, 5]);
+        assert.deepEqual(values(german), ["Straße"]);
+        if (german.length > 0) assert.deepEqual(german[0].matchIndexes, [0, 1, 2, 3, 4, 4, 5]);
       });
 
       it("maps a Unicode case fold after an expanding diacritic fold to the original value", () => {
         const results = createMatcher(["ßk"], { ignoreDiacritics: true }).match("K", options);
-        expect(values(results)).toEqual(["ßk"]);
-        if (results.length === 1) expect(results[0].matchIndexes).toEqual([1]);
+        assert.deepEqual(values(results), ["ßk"]);
+        if (results.length === 1) assert.deepEqual(results[0].matchIndexes, [1]);
       });
 
       it("extends queries and refreshes mixed ASCII and Unicode candidates", () => {
         const matcher = createMatcher(["Żaba", "żak", "żółw", "zebra", "prefix/Żagiel"]);
-        expect(values(matcher.match("ż", options))).toEqual(
+        assert.deepEqual(
+          values(matcher.match("ż", options)),
           ["Żaba", "żak", "żółw", "prefix/Żagiel"].sort(),
         );
-        expect(values(matcher.match("ża", options))).toEqual(
+        assert.deepEqual(
+          values(matcher.match("ża", options)),
           ["Żaba", "żak", "prefix/Żagiel"].sort(),
         );
         matcher.addCandidates([5], ["Żar"]);
-        expect(values(matcher.match("żar", options))).toEqual(["Żar"]);
+        assert.deepEqual(values(matcher.match("żar", options)), ["Żar"]);
         matcher.removeCandidates([5]);
-        expect(matcher.match("żar", options)).toEqual([]);
+        assert.deepEqual(matcher.match("żar", options), []);
         matcher.setCandidates([10, 11], ["Γάμμα", "gamma"]);
-        expect(values(matcher.match("γ", options))).toEqual(["Γάμμα"]);
+        assert.deepEqual(values(matcher.match("γ", options)), ["Γάμμα"]);
         matcher.addCandidates([12], ["ΓΙΑ"]);
-        expect(values(matcher.match("γι", options))).toEqual(["ΓΙΑ"]);
+        assert.deepEqual(values(matcher.match("γι", options)), ["ΓΙΑ"]);
       });
 
       it("keeps Unicode and ASCII case equivalents reachable in a mixed candidate set", () => {
         const candidates = ["ascii", "żaba", "kb", "sb", "Kb", "ſb", "σabc", "ςabc"];
         candidates.push(...Array.from({ length: 100 }, (_, index) => `unrelated-${index}`));
         const matcher = createMatcher(candidates);
-        expect(values(matcher.match("ż", options))).toEqual(["żaba"]);
-        expect(values(matcher.match("Ż", options))).toEqual(["żaba"]);
-        expect(values(matcher.match("Kb", options))).toEqual(["kb", "Kb"].sort());
-        expect(values(matcher.match("ſb", options))).toEqual(["sb", "ſb"].sort());
+        assert.deepEqual(values(matcher.match("ż", options)), ["żaba"]);
+        assert.deepEqual(values(matcher.match("Ż", options)), ["żaba"]);
+        assert.deepEqual(values(matcher.match("Kb", options)), ["kb", "Kb"].sort());
+        assert.deepEqual(values(matcher.match("ſb", options)), ["sb", "ſb"].sort());
         for (const query of ["σ", "ς"]) {
-          expect(values(matcher.match(query, options)))
-            .withContext(query)
-            .toEqual(["σabc", "ςabc"].sort());
+          assert.deepEqual(values(matcher.match(query, options)), ["σabc", "ςabc"].sort(), query);
         }
       });
 
@@ -171,13 +171,14 @@ describe("Unicode case matching", () => {
         const serial = matcher.match("żą", { ...options, numThreads: 1 });
         const parallel = matcher.match("żą", { ...options, numThreads: 4 });
         const byId = (results) => [...results].sort((left, right) => left.id - right.id);
-        expect(serial.map((result) => result.id).sort((left, right) => left - right)).toEqual(
+        assert.deepEqual(
+          serial.map((result) => result.id).sort((left, right) => left - right),
           expectedIds,
         );
-        expect(byId(parallel)).toEqual(byId(serial));
+        assert.deepEqual(byId(parallel), byId(serial));
         for (const result of parallel) {
-          expect(result.value).toBe(candidates[result.id]);
-          expect(result.matchIndexes).toEqual([0, 1]);
+          assert.equal(result.value, candidates[result.id]);
+          assert.deepEqual(result.matchIndexes, [0, 1]);
         }
       });
     });
@@ -187,27 +188,27 @@ describe("Unicode case matching", () => {
     it("keeps explicit case-sensitive matching sensitive to Unicode case", () => {
       const matcher = createMatcher(["Żaba", "żaba"]);
       const options = { algorithm: "command-t", caseSensitive: true };
-      expect(values(matcher.match("Ża", options))).toEqual(["Żaba"]);
-      expect(values(matcher.match("ża", options))).toEqual(["żaba"]);
+      assert.deepEqual(values(matcher.match("Ża", options)), ["Żaba"]);
+      assert.deepEqual(values(matcher.match("ża", options)), ["żaba"]);
     });
 
     it("keeps Unicode aliases distinct from ASCII in case-sensitive matching", () => {
       const matcher = createMatcher(["kb", "Kb", "sb", "ſb"]);
       for (const query of ["Kb", "kb", "ſb", "sb"]) {
-        expect(values(matcher.match(query, { caseSensitive: true })))
-          .withContext(query)
-          .toEqual([query]);
+        assert.deepEqual(values(matcher.match(query, { caseSensitive: true })), [query], query);
       }
     });
 
     it("rescans rejected candidates when case sensitivity changes on an extended query", () => {
       const matcher = createMatcher(["Żaba", "żaba"]);
-      expect(values(matcher.match("ża", { caseSensitive: true }))).toEqual(["żaba"]);
-      expect(values(matcher.match("żab", { caseSensitive: false }))).toEqual(
+      assert.deepEqual(values(matcher.match("ża", { caseSensitive: true })), ["żaba"]);
+      assert.deepEqual(
+        values(matcher.match("żab", { caseSensitive: false })),
         ["Żaba", "żaba"].sort(),
       );
-      expect(values(matcher.match("żaba", { caseSensitive: true }))).toEqual(["żaba"]);
-      expect(values(matcher.match("żaba", { caseSensitive: false }))).toEqual(
+      assert.deepEqual(values(matcher.match("żaba", { caseSensitive: true })), ["żaba"]);
+      assert.deepEqual(
+        values(matcher.match("żaba", { caseSensitive: false })),
         ["Żaba", "żaba"].sort(),
       );
     });
@@ -217,34 +218,40 @@ describe("Unicode case matching", () => {
       // cannot accidentally activate smartCase for this regression.
       const matcher = createMatcher(["żab", "Żab"]);
       const results = matcher.match("Żab", { smartCase: true, recordMatchIndexes: true });
-      expect(results.map((result) => result.value)).toEqual(["Żab", "żab"]);
+      assert.deepEqual(
+        results.map((result) => result.value),
+        ["Żab", "żab"],
+      );
       if (results.length !== 2) return;
-      expect(results[0].score).toBeGreaterThan(results[1].score);
-      expect(results[1].score).toBeGreaterThan(0);
-      expect(results[0].matchIndexes).toEqual([0, 1, 2]);
-      expect(results[1].matchIndexes).toEqual([0, 1, 2]);
+      assert.ok(results[0].score > results[1].score);
+      assert.ok(results[1].score > 0);
+      assert.deepEqual(results[0].matchIndexes, [0, 1, 2]);
+      assert.deepEqual(results[1].matchIndexes, [0, 1, 2]);
     });
 
     it("does not activate smartCase for a lowercase Unicode query", () => {
       const matcher = createMatcher(["żab", "ŻAB"]);
       const results = matcher.match("żab", { smartCase: true });
-      expect(values(results)).toEqual(["ŻAB", "żab"].sort());
-      if (results.length === 2) expect(results[0].score).toBe(results[1].score);
+      assert.deepEqual(values(results), ["ŻAB", "żab"].sort());
+      if (results.length === 2) assert.equal(results[0].score, results[1].score);
     });
 
     it("uses original Cherokee case for smartCase despite its uppercase fold", () => {
       const matcher = createMatcher(["Ꭰx", "ꭰx"]);
       const upper = matcher.match("Ꭰx", { smartCase: true });
-      expect(upper.map((result) => result.value)).toEqual(["Ꭰx", "ꭰx"]);
-      if (upper.length === 2) expect(upper[0].score).toBeGreaterThan(upper[1].score);
+      assert.deepEqual(
+        upper.map((result) => result.value),
+        ["Ꭰx", "ꭰx"],
+      );
+      if (upper.length === 2) assert.ok(upper[0].score > upper[1].score);
       const lower = matcher.match("ꭰx", { smartCase: true });
-      expect(values(lower)).toEqual(["Ꭰx", "ꭰx"].sort());
-      if (lower.length === 2) expect(lower[0].score).toBe(lower[1].score);
+      assert.deepEqual(values(lower), ["Ꭰx", "ꭰx"].sort());
+      if (lower.length === 2) assert.equal(lower[0].score, lower[1].score);
     });
 
     it("keeps explicit caseSensitive stronger than smartCase", () => {
       const matcher = createMatcher(["żab", "ŻAB"]);
-      expect(values(matcher.match("ŻAB", { smartCase: true, caseSensitive: true }))).toEqual([
+      assert.deepEqual(values(matcher.match("ŻAB", { smartCase: true, caseSensitive: true })), [
         "ŻAB",
       ]);
     });
@@ -257,7 +264,7 @@ describe("Unicode case matching", () => {
       caseSensitive: true,
       smartCase: true,
     });
-    expect(values(results)).toEqual(["ŻAB", "żab"].sort());
+    assert.deepEqual(values(results), ["ŻAB", "żab"].sort());
   });
 });
 
@@ -268,9 +275,9 @@ describe("core subsequence guard", () => {
         algorithm,
         recordMatchIndexes: true,
       });
-      expect(values(results)).toEqual(["aaa", "aaab", "baaa"]);
+      assert.deepEqual(values(results), ["aaa", "aaab", "baaa"]);
       for (const result of results) {
-        expect(result.matchIndexes).toEqual(result.value === "baaa" ? [1, 2, 3] : [0, 1, 2]);
+        assert.deepEqual(result.matchIndexes, result.value === "baaa" ? [1, 2, 3] : [0, 1, 2]);
       }
     });
 
@@ -279,8 +286,8 @@ describe("core subsequence guard", () => {
         algorithm,
         recordMatchIndexes: true,
       });
-      expect(values(results)).toEqual(["abab"]);
-      if (results.length === 1) expect(results[0].matchIndexes).toEqual([0, 1, 2, 3]);
+      assert.deepEqual(values(results), ["abab"]);
+      if (results.length === 1) assert.deepEqual(results[0].matchIndexes, [0, 1, 2, 3]);
     });
   }
 
@@ -289,9 +296,9 @@ describe("core subsequence guard", () => {
       algorithm: "fuzzaldrin",
       recordMatchIndexes: true,
     });
-    expect(values(results)).toEqual(["aaa", "aaab", "baaa"]);
+    assert.deepEqual(values(results), ["aaa", "aaab", "baaa"]);
     for (const result of results) {
-      expect(result.matchIndexes).toEqual(result.value === "baaa" ? [1, 2, 3] : [0, 1, 2]);
+      assert.deepEqual(result.matchIndexes, result.value === "baaa" ? [1, 2, 3] : [0, 1, 2]);
     }
   });
 });

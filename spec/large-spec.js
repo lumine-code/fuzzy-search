@@ -1,5 +1,7 @@
 "use strict";
 
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 var fuzzyNative = require("../lib/main");
 
 // Stress test on a large set of strings.
@@ -50,7 +52,7 @@ describe("fuzzy-search large inputs", function () {
           numThreads: 4,
           recordMatchIndexes: true,
         });
-        expect(results).toEqual([
+        assert.deepEqual(results, [
           {
             score: 1,
             id: idx + start,
@@ -72,7 +74,7 @@ describe("fuzzy-search large inputs", function () {
           maxResults: 10,
           numThreads: 4,
         });
-        expect(results.length).toBe(0);
+        assert.equal(results.length, 0);
       }
     }
   });

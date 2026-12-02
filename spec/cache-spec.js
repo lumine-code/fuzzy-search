@@ -1,3 +1,5 @@
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 const create = (values, options) =>
   new Matcher(
@@ -14,9 +16,10 @@ describe("Prepared query integration", () => {
       const all = matcher.match("mf", { algorithm });
       for (const maxResults of [1, 30, 200, 700, 0]) {
         const expected = maxResults ? all.slice(0, maxResults) : all;
-        expect(matcher.match("mf", { algorithm, maxResults })).toEqual(expected);
-        expect(create(values).match("mf", { algorithm, maxResults })).toEqual(expected);
-        expect(matcher.matchIds("mf", { algorithm, maxResults })).toEqual(
+        assert.deepEqual(matcher.match("mf", { algorithm, maxResults }), expected);
+        assert.deepEqual(create(values).match("mf", { algorithm, maxResults }), expected);
+        assert.deepEqual(
+          matcher.matchIds("mf", { algorithm, maxResults }),
           expected.map((r) => r.id),
         );
       }
@@ -29,42 +32,42 @@ describe("Prepared query integration", () => {
         maxResults: 1,
         scoreModifier: (score, id) => (id === wanted ? score * 100 : 0),
       };
-      expect(matcher.matchIds("main", options)).toEqual([2]);
+      assert.deepEqual(matcher.matchIds("main", options), [2]);
       wanted = 1;
-      expect(matcher.matchIds("main", options)).toEqual([1]);
-      expect(matcher.matchIds("main", { algorithm })).toContain(0);
+      assert.deepEqual(matcher.matchIds("main", options), [1]);
+      assert.ok(matcher.matchIds("main", { algorithm }).includes(0));
     });
     it(`invalidates scores after every candidate mutation with ${algorithm}`, () => {
       const m = create(["abc", "def"]);
-      expect(m.matchIds("a", { algorithm })).toEqual([0]);
+      assert.deepEqual(m.matchIds("a", { algorithm }), [0]);
       m.addCandidates([2], ["ab"]);
-      expect(m.matchIds("ab", { algorithm }).sort()).toEqual([0, 2]);
+      assert.deepEqual(m.matchIds("ab", { algorithm }).sort(), [0, 2]);
       m.removeCandidates([0]);
-      expect(m.matchIds("abc", { algorithm })).toEqual([]);
+      assert.deepEqual(m.matchIds("abc", { algorithm }), []);
       m.setCandidates([5], ["abc"]);
-      expect(m.matchIds("abc", { algorithm })).toEqual([5]);
+      assert.deepEqual(m.matchIds("abc", { algorithm }), [5]);
     });
     it(`keeps highlight-only queries from corrupting narrowing with ${algorithm}`, () => {
       const m = create(["abc", "def"]);
       m.match("d", { algorithm });
-      expect(m.getMatchIndexes(0, "ab", { algorithm })).toEqual([0, 1]);
-      expect(m.matchIds("abc", { algorithm })).toEqual([0]);
-      expect(m.getMatchIndexes(1, "abc", { algorithm })).toBeNull();
+      assert.deepEqual(m.getMatchIndexes(0, "ab", { algorithm }), [0, 1]);
+      assert.deepEqual(m.matchIds("abc", { algorithm }), [0]);
+      assert.equal(m.getMatchIndexes(1, "abc", { algorithm }), null);
     });
     it(`keeps unchanged snapshots valid while evaluating fresh modifiers with ${algorithm}`, () => {
       const values = ["alpha", "alphabet"];
       const m = create(values);
       let selected = 0;
       const options = { algorithm, scoreModifier: (score, id) => (id === selected ? score : 0) };
-      expect(m.matchIds("al", options)).toEqual([0]);
+      assert.deepEqual(m.matchIds("al", options), [0]);
       m.setCandidates([0, 1], values.slice());
       selected = 1;
-      expect(m.matchIds("al", options)).toEqual([1]);
+      assert.deepEqual(m.matchIds("al", options), [1]);
       m.setCandidates([1, 0, 1], ["alpha", "changed", "ignored duplicate"]);
       const expected = new Matcher([1, 0], ["alpha", "changed"]);
       const trace = { algorithm, recordMatchIndexes: true };
-      expect(m.match("al", trace)).toEqual(expected.match("al", trace));
-      expect(m.getMatchIndexes(0, "changed", trace)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      assert.deepEqual(m.match("al", trace), expected.match("al", trace));
+      assert.deepEqual(m.getMatchIndexes(0, "changed", trace), [0, 1, 2, 3, 4, 5, 6]);
     });
     it(`does not expose mutable cached results with ${algorithm}`, () => {
       const m = create(["abc"]);
@@ -73,8 +76,8 @@ describe("Prepared query integration", () => {
       result[0].score = -1;
       result[0].matchIndexes.push(99);
       result.length = 0;
-      expect(m.match("ab", options)[0].score).toBeGreaterThan(0);
-      expect(m.match("ab", options)[0].matchIndexes).toEqual([0, 1]);
+      assert.ok(m.match("ab", options)[0].score > 0);
+      assert.deepEqual(m.match("ab", options)[0].matchIndexes, [0, 1]);
     });
     it(`handles changing roots, options, shrinking and optional queries with ${algorithm}`, () => {
       const values = ["abc", "Abc", "x/abc", "y/abc", "def", "a-b"];
@@ -88,7 +91,7 @@ describe("Prepared query integration", () => {
           { maxGap: 1 },
         ]) {
           const options = { algorithm, ...extra };
-          expect(m.match(query, options)).toEqual(create(values).match(query, options));
+          assert.deepEqual(m.match(query, options), create(values).match(query, options));
         }
       }
     });
@@ -98,13 +101,13 @@ describe("Prepared query integration", () => {
     const result = m.match("K", { smartCase: true, recordMatchIndexes: true });
     // Accent folding retains the uppercase Kelvin sign's case; the trailing
     // lowercase k must not displace the same-case match.
-    expect(result[0].matchIndexes).toEqual([1]);
+    assert.deepEqual(result[0].matchIndexes, [1]);
   });
   it("validates mutations before changing the candidate set", () => {
     const m = create(["abc"]);
-    expect(() => m.setCandidates([1, 2], ["def", null])).toThrow();
-    expect(m.matchIds("abc")).toEqual([0]);
-    expect(() => m.addCandidates([1, -1], ["def", "ghi"])).toThrow();
-    expect(m.matchIds("def")).toEqual([]);
+    assert.throws(() => m.setCandidates([1, 2], ["def", null]));
+    assert.deepEqual(m.matchIds("abc"), [0]);
+    assert.throws(() => m.addCandidates([1, -1], ["def", "ghi"]));
+    assert.deepEqual(m.matchIds("def"), []);
   });
 });
