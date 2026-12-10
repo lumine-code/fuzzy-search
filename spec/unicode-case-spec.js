@@ -23,6 +23,7 @@ describe("Unicode case matching", () => {
 
       for (const [label, upper, lower] of [
         ["Polish letters", "ŻÓŁĆ", "żółć"],
+        ["Czech letters", "PŘÍLIŠ", "příliš"],
         ["accented Latin letters", "CAFÉ", "café"],
         ["Greek letters", "ΑΒΓ", "αβγ"],
         ["Cyrillic letters", "БОР", "бор"],
@@ -119,6 +120,24 @@ describe("Unicode case matching", () => {
         const german = matcher.match("strasse", options);
         assert.deepEqual(values(german), ["Straße"]);
         if (german.length > 0) assert.deepEqual(german[0].matchIndexes, [0, 1, 2, 3, 4, 4, 5]);
+      });
+
+      it("maps mixed astral and expanded Latin folds back to UTF-16 offsets", () => {
+        const value = "ČESKÝ/𐐀ŽÓŁĆß.txt";
+        const strict = createMatcher([value]);
+        const folded = createMatcher([value], { ignoreDiacritics: true });
+        const strictQuery = "𐐨žółćß";
+        const foldedQuery = "𐐨zolcss";
+
+        assert.deepEqual(
+          strict.match(strictQuery, options)[0].matchIndexes,
+          [6, 7, 8, 9, 10, 11, 12],
+        );
+        assert.deepEqual(strict.match(foldedQuery, options), []);
+        assert.deepEqual(
+          folded.match(foldedQuery, options)[0].matchIndexes,
+          [6, 7, 8, 9, 10, 11, 12, 12],
+        );
       });
 
       it("maps a Unicode case fold after an expanding diacritic fold to the original value", () => {
