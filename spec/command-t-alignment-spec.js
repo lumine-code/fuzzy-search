@@ -48,6 +48,48 @@ function reference(value, query, options) {
 }
 
 describe("Dense Command-T alignment", () => {
+  it("keeps single and paired character scores and earliest ties on short paths", () => {
+    const values = [
+      "",
+      "x",
+      "aa",
+      "ab/ab",
+      "a\\b/a-b",
+      "a/b/ab//",
+      "aa.aB",
+      "a   b_b",
+      "ab12aabb",
+      "some/file.js",
+      "SubDir\\Inner\\a.b",
+      "a-b.a-b",
+      "x".repeat(125) + "ab",
+      "x".repeat(126) + "ab",
+      "a".repeat(110) + "b".repeat(12),
+      ...Array.from({ length: 14 }, (_, gap) => "a" + "x".repeat(gap) + "b-b"),
+    ];
+    const ids = values.map((_, i) => i);
+    for (const options of [{}, { caseSensitive: true }, { smartCase: true }, { maxGap: 2 }]) {
+      const matcher = new Matcher(ids, values);
+      for (const query of ["a", "B", "s", "ab", "ba", "aa", "aB", ".b", "fb", "a_", "/b", "xx"]) {
+        const actual = new Map(
+          matcher
+            .match(query, { ...options, algorithm: "command-t", recordMatchIndexes: true })
+            .map((result) => [result.id, result]),
+        );
+        for (const [id, value] of values.entries()) {
+          const expected = reference(value, query, options);
+          const result = actual.get(id);
+          assert.equal(
+            result?.score ?? 0,
+            expected.score,
+            JSON.stringify({ value, query, options }),
+          );
+          if (result) assert.deepEqual(result.matchIndexes, expected.positions);
+        }
+      }
+    }
+  });
+
   it("keeps the exact score on the former worst-case input", () => {
     const value = "a".repeat(908) + "b";
     const query = "a".repeat(10) + "b";
