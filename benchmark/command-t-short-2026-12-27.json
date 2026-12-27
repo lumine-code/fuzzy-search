@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-27",
+  "platform": "Windows x64",
+  "electron": "45.8.2",
+  "sources": {
+    "baseline": "a3118528f8c31d083cebd465a60de5ecfb87f1aa",
+    "revised": "2dfc7e625f01412d677176d02e210ac503fe43e1",
+    "files": "c6a3027584fb9e64a9ffc365631761686621c9b6",
+    "selectList": "ae44bda0f266a187cba45c50fa600191f5c37921"
+  },
+  "method": [
+    "Each case used four fresh Electron renderers and the real fuzzy-files picker with synthetic absolute paths across 2500 folders. The worker loaded either the previous or the revised JavaScript matcher. The installed editor dependencies did not change.",
+    "First query is se. Each reopen ran a 14-query sequence including empty strings, refinements and backtracking. Opening and query timers include forced layout. Directory scanning and package activation are excluded.",
+    "Scan timings cover worker requests including transport, before the score callback and ranking. Broad scans cover one- and two-character queries that matched every candidate and missed the list ranking cache. The worker may still reuse a cached score array. Durations are medians in milliseconds. Each sequence duration is the average across the three sequences in a process.",
+    "Ordered result counts and SHA-256 prefixes of JSON arrays of relative paths matched for every validation query. Results can vary with CPU load."
+  ],
+  "differential": {
+    "comparisons": 1104000,
+    "scoreOrPositionDifferences": 0,
+    "paths": 6000,
+    "queries": 23,
+    "options": 8
+  },
+  "querySequence": [
+    "s",
+    "se",
+    "sea",
+    "sear",
+    "s",
+    "",
+    "r",
+    "rb",
+    "rbuf",
+    "r",
+    "",
+    "fi",
+    "filei",
+    ""
+  ],
+  "checks": ["s", "se", "sear", "rb", "rbuf", "fi", "filei", ""],
+  "cases": {
+    "100000": {
+      "order": ["old", "new", "new", "old"],
+      "checks": [
+        [100000, "5322383beeedeb87"],
+        [100000, "d8bfd5eccdba57c4"],
+        [10000, "76815b8d4dc34d45"],
+        [10000, "323c0cbb40ca7a70"],
+        [10000, "323c0cbb40ca7a70"],
+        [10000, "aa2532c3e928099a"],
+        [10000, "aa2532c3e928099a"],
+        [100000, "fb64d09752e264eb"]
+      ],
+      "old": {
+        "open": 378.8,
+        "first": 220.7,
+        "firstScan": 53.6,
+        "total": 599.5,
+        "warm": 17.8,
+        "seq": 372.17,
+        "broadTotal": 76.85,
+        "broadScan": 35,
+        "singles": 35,
+        "broadSamples": [44.6, 28.7, 62.6, 0.3, 41.3, 28.6, 61.3, 0.3]
+      },
+      "new": {
+        "open": 340,
+        "first": 194.5,
+        "firstScan": 32.65,
+        "total": 534.5,
+        "warm": 18.35,
+        "seq": 358.97,
+        "broadTotal": 52.75,
+        "broadScan": 19.6,
+        "singles": 19.6,
+        "broadSamples": [24.6, 15.3, 30, 0.2, 23.9, 14.5, 31.9, 0.2]
+      }
+    },
+    "500000": {
+      "order": ["new", "old", "old", "new"],
+      "checks": [
+        [500000, "97dc0b1b4c97611f"],
+        [500000, "9cb3e3ee0384d4cd"],
+        [50000, "bb909148e5b3e1d3"],
+        [50000, "9b75a369c517fcaa"],
+        [50000, "9b75a369c517fcaa"],
+        [50000, "9a263360e81c9529"],
+        [50000, "9a263360e81c9529"],
+        [500000, "c3054f42c85b641e"]
+      ],
+      "new": {
+        "open": 1743.9,
+        "first": 780.55,
+        "firstScan": 172.05,
+        "total": 2524.45,
+        "warm": 60.85,
+        "seq": 1130.8,
+        "broadTotal": 242.95,
+        "broadScan": 138,
+        "singles": 100.5,
+        "broadSamples": [119, 91.7, 163.7, 161.8, 109.3, 70.8, 157, 186.6]
+      },
+      "old": {
+        "open": 1757.75,
+        "first": 881,
+        "firstScan": 286.4,
+        "total": 2638.75,
+        "warm": 66.8,
+        "seq": 1250.18,
+        "broadTotal": 379.7,
+        "broadScan": 255.8,
+        "singles": 176.15,
+        "broadSamples": [204.7, 160.4, 306.9, 362.4, 191.9, 141.7, 326.8, 327.7]
+      }
+    }
+  }
+}
