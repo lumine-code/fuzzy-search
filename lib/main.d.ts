@@ -68,6 +68,9 @@ export type MatcherOptions = {
    */
   algorithm?: "fuzzaldrin" | "command-t";
 
+  /** Opt into filename and number ranking or command-label word matching. */
+  scoringProfile?: "default" | "path" | "command";
+
   /**
    * Whether the `"fuzzaldrin"` algorithm blends the basename score with the
    * full-path score by directory depth. A no-op for candidates without path
@@ -117,6 +120,8 @@ export type MatchResult = {
  * Matcher-level options fixed at construction time.
  */
 export type MatcherConstructorOptions = {
+  /** Optional leading labels, one prefix of each corresponding candidate. */
+  primaryTexts?: string[];
   /**
    * When `true`, mapped accents in candidates and queries are transliterated
    * to ASCII while preserving case, so e.g. `"cafe"` matches
@@ -169,7 +174,11 @@ export class Matcher {
   getMatchIndexes(id: number, query: string, options?: MatcherOptions): number[] | null;
 
   /** Match one text with bounded reuse of query preparation and candidate normalization. */
-  matchCandidate(value: string, query: string, options?: MatcherOptions): MatchResult | undefined;
+  matchCandidate(
+    value: string,
+    query: string,
+    options?: MatcherOptions & { primaryText?: string },
+  ): MatchResult | undefined;
 
   /**
    * Add candidates to the list.
@@ -182,7 +191,7 @@ export class Matcher {
    *  themselves.
    * @param candidates A list of candidates against which we will be matching.
    */
-  addCandidates(ids: number[], candidates: string[]): void;
+  addCandidates(ids: number[], candidates: string[], primaryTexts?: string[]): void;
 
   /**
    * Remove candidates from the list.
@@ -204,5 +213,5 @@ export class Matcher {
    *  themselves.
    * @param candidates A list of candidates against which we will be matching.
    */
-  setCandidates(ids: number[], candidates: string[]): void;
+  setCandidates(ids: number[], candidates: string[], primaryTexts?: string[]): void;
 }

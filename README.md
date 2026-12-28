@@ -34,6 +34,17 @@ const results = matcher.match("strasse", {
 
 Accent-insensitive preparation preserves letter case, camelCase boundaries and original highlight offsets. Case-sensitive and smart-case comparisons therefore remain effective with `ignoreDiacritics: true`. Fuzzaldrin compares all literal occurrences before choosing their best score, so repeated substrings cannot hide a later whole-word match. These ranking improvements intentionally differ from the original native implementation.
 
+## Scoring profiles
+
+The optional `scoringProfile` match option defaults to `"default"` and leaves the algorithm's ranking intact. Choose `"path"` for filenames or `"command"` for action labels. Explicit Command-T case and gap constraints take precedence over profiles.
+
+- `"path"` retains the algorithm's matches. Queries of at least three characters without a slash prefer exact filenames and stems. Complete numeric identifiers outrank partial numbers. For structured identifiers followed by a date and a descriptive title, the title takes priority over a short revision code until the query specifies the revision.
+- `"command"` recognizes a label of the form `Group: Action Name`. It prefers the complete label, action and action initials. Up to twelve space-separated word prefixes can also match in any order, with one distinct label word per prefix. Typing a colon keeps the ordered search.
+
+Supply `primaryTexts` with the constructor options, or as the third argument to `addCandidates` or `setCandidates`, to prioritize labels over appended metadata. Each string must be a prefix of its candidate. An empty string leaves that row unweighted. For a single `matchCandidate` call, use `primaryText`. Highlights refer to the original string and score modifiers receive the profiled scores.
+
+## Execution
+
 `match` and `matchIds` are synchronous. `await matchIdsAsync(query, options, {signal})` ranks the complete result set in yielding batches on the calling thread, including sorting; it does not limit the results or create workers. An aborted request rejects without publishing partial results or a partial score cache. Candidate replacement during a request also rejects it. Callbacks run on the calling thread and must be pure because a cancelled request may stop partway through them. A six-millisecond scheduling budget is a target, not a hard deadline for arbitrary callbacks or individual candidates. The legacy `numThreads` option is accepted but does not create workers. Scores and rankings retain native single-precision arithmetic where it determines alignment. Exact score ties use candidate length and then numeric ID for deterministic ordering.
 
 Each asynchronous request captures its ranking options, including the score modifier function reference, before its first yield. Reusing or modifying the options object for a later request does not change an earlier request's settings. State captured inside a callback remains the caller's responsibility.
