@@ -48,6 +48,21 @@ function reference(value, query, options) {
 }
 
 describe("Dense Command-T alignment", () => {
+  it("uses the nearest parent separator on both sides of the short path cutoff", () => {
+    for (const length of [127, 128, 129]) {
+      for (const prefix of ["a/b\\c", "\\\\host\\a//b\\c", "dir/sub\\ab/c", "dir\\sub/a\\bc"]) {
+        const value = prefix + "/".padEnd(length - prefix.length, "x");
+        const m = new Matcher([0], [value]);
+        for (const query of ["a", "ab", "abc", "/b", "_bc"]) {
+          const expected = reference(value, query, {});
+          const [result] = m.match(query, { recordMatchIndexes: true });
+          assert.equal(result?.score ?? 0, expected.score);
+          if (result) assert.deepEqual(result.matchIndexes, expected.positions);
+        }
+      }
+    }
+  });
+
   it("keeps sparse refinement scores and leftmost ties across separators and gaps", () => {
     const values = [
       "src/search/SelectList.js",

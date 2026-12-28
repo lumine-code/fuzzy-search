@@ -46,6 +46,68 @@ describe("Command-T refinement after case edits", () => {
 });
 
 describe("Incremental Fuzzaldrin eligibility", () => {
+  it("only materializes path strings when Fuzzaldrin needs them", () => {
+    const values = ["C:/PrOjeKt\\src\\Straße.js", "C:\\other\\miss.txt"];
+    const m = matcher(values, { ignoreDiacritics: true });
+    const [hit, miss] = m.candidates.map((candidate) => candidate.text);
+    const options = { algorithm: "fuzzaldrin", recordMatchIndexes: true };
+    const command = { algorithm: "command-t", recordMatchIndexes: true };
+    const before = m.match("src\\str", command);
+    assert.equal(before.length, 1);
+    m.match("str", { ...options, usePathScoring: false });
+    assert.equal(hit.basename, null);
+    assert.equal(hit.normalizedPath, null);
+
+    m.match("str", options);
+    assert.equal(hit.basename, "Strasse.js");
+    assert.equal(hit.normalizedPath, null);
+    const forward = m.match("src/str", options);
+    assert.equal(hit.normalizedPath, "c:/projekt/src/strasse.js");
+    assert.equal(hit.folded, "c:/projekt\\src\\strasse.js");
+    assert.deepEqual(m.match("src\\str", options), forward);
+    assert.equal(miss.normalizedPath, null);
+    assert.equal(miss.basename, null);
+    m.clearCache();
+    assert.deepEqual(m.match("src\\str", command), before);
+  });
+
+  it("keeps literal matches and offsets across separator styles and text representations", () => {
+    const values = ["src\\Straße.js", "src/Straße.js", "src\\北/🙂.js", "src/北\\🙂.js"];
+    const m = matcher(values, { ignoreDiacritics: true });
+    const options = { algorithm: "fuzzaldrin", recordMatchIndexes: true };
+    for (const [query, expected] of [
+      ["src/strasse", [0, 1]],
+      ["src/北/🙂", [2, 3]],
+    ]) {
+      const forward = m.match(query, options);
+      assert.deepEqual(
+        forward.map((row) => row.id),
+        expected,
+      );
+      assert.deepEqual(m.match(query.replaceAll("/", "\\"), options), forward);
+      assert.deepEqual(forward[0].matchIndexes, forward[1].matchIndexes);
+    }
+    for (const { text } of m.candidates) assert.equal(text.normalizedPath, null);
+  });
+
+  it("uses both spellings of a mixed query without copying uniform paths", () => {
+    const m = matcher(["src/lib/data.js", "src\\lib\\data.js", "src/lib\\data.js"]);
+    const options = { algorithm: "fuzzaldrin", recordMatchIndexes: true };
+    const results = m.match("src\\lib/data", options);
+    assert.deepEqual(
+      results.map(({ id }) => id),
+      [0, 1, 2],
+    );
+    for (const row of results) {
+      assert.equal(row.score, results[0].score);
+      assert.deepEqual(row.matchIndexes, results[0].matchIndexes);
+    }
+    assert.deepEqual(
+      m.candidates.map(({ text }) => text.normalizedPath),
+      [null, null, "src/lib/data.js"],
+    );
+  });
+
   it("bounds retained state when score modifiers throw", () => {
     const m = matcher(Array.from({ length: 100000 }, (_, i) => `a${i}`));
     for (const query of ["a", "a-", "a_", "a:", "a/", "a\\", "a--", "a__", "a//"]) {
