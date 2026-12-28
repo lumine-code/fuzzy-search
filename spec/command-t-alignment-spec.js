@@ -48,6 +48,44 @@ function reference(value, query, options) {
 }
 
 describe("Dense Command-T alignment", () => {
+  it("keeps sparse refinement scores and leftmost ties across separators and gaps", () => {
+    const values = [
+      "src/search/SelectList.js",
+      "src\\search\\SelectList.js",
+      "a-b-c-ab-c",
+      "abababc",
+      "a.b..c",
+      "aBbCc/aBC",
+      "abc//",
+      "aa//a/",
+      "src/test/aaabc",
+      ...Array.from({ length: 14 }, (_, gap) => "ab" + "x".repeat(gap) + "c-c"),
+    ];
+    for (const options of [{}, { smartCase: true }, { caseSensitive: true }, { maxGap: 2 }]) {
+      const matcher = new Matcher(
+        values.map((_, i) => i),
+        values,
+      );
+      for (const query of ["abc", "aBC", "src", "srcl", "sSl", "a_c", "a/c", "//", "a//"]) {
+        const results = new Map(
+          matcher
+            .match(query, { ...options, recordMatchIndexes: true })
+            .map((item) => [item.id, item]),
+        );
+        for (const [id, value] of values.entries()) {
+          const expected = reference(value, query, options);
+          const actual = results.get(id);
+          assert.equal(
+            actual?.score ?? 0,
+            expected.score,
+            JSON.stringify({ value, query, options }),
+          );
+          if (actual) assert.deepEqual(actual.matchIndexes, expected.positions);
+        }
+      }
+    }
+  });
+
   it("keeps single and paired character scores and earliest ties on short paths", () => {
     const values = [
       "",

@@ -3,6 +3,20 @@ const { describe, it } = require("node:test");
 const { Matcher } = require("../lib/main");
 
 describe("Long Command-T inputs", () => {
+  it("keeps the long-input guard after adding, replacing and removing candidates", async () => {
+    const long = "A".repeat(20) + "b" + "a".repeat(500);
+    const prefix = "A".repeat(20);
+    const options = { smartCase: true };
+    const matcher = new Matcher([0], ["tiny"]);
+    for (const change of ["add", "replace", "remove"]) {
+      if (change === "add") matcher.addCandidates([1], [long]);
+      if (change === "replace") matcher.setCandidates([2, 1], ["another", long]);
+      if (change === "remove") matcher.removeCandidates([2]);
+      assert.deepEqual(await matcher.matchIdsAsync(prefix, options), []);
+      assert.deepEqual(await matcher.matchIdsAsync(prefix + "b", options), [1]);
+    }
+  });
+
   it("agrees with fresh matching when refinement crosses the long-input boundary", async () => {
     const values = ["a".repeat(500)];
     const options = { smartCase: true, recordMatchIndexes: true };
